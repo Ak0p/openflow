@@ -28,3 +28,4 @@ dependencyResolutionManagement {
 rootProject.name = "openflow"
 include(":app")
 include(":core")
+include(":data")
