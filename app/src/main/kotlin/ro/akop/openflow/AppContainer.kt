@@ -1,8 +1,10 @@
 package ro.akop.openflow
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import ro.akop.openflow.core.audio.AudioRecorder
-import ro.akop.openflow.core.data.InMemoryTranscriptRepository
 import ro.akop.openflow.core.data.TranscriptRepository
 import ro.akop.openflow.core.post.NoOpTextPostProcessor
 import ro.akop.openflow.core.post.RuleBasedTextPostProcessor
@@ -14,19 +16,25 @@ import ro.akop.openflow.core.stt.whisper.WhisperEngine
 import ro.akop.openflow.core.stt.whisper.WhisperTiny
 import ro.akop.openflow.data.AppSettings
 import ro.akop.openflow.data.EngineChoice
+import ro.akop.openflow.data.local.OpenFlowDatabase
+import ro.akop.openflow.data.repository.RoomTranscriptRepository
 import java.io.File
 
 /**
  * Manual dependency container. Small on purpose: the demo has one screen graph and
- * no need for a DI framework yet.
+ * no need for a DI framework yet (Hilt lands in M3).
  */
 class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
 
-    val settings = AppSettings(appContext)
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val transcripts: TranscriptRepository = InMemoryTranscriptRepository()
+    private val database = OpenFlowDatabase.create(appContext)
+
+    val settings = AppSettings(database.settingsDao(), appScope)
+
+    val transcripts: TranscriptRepository = RoomTranscriptRepository(database.transcriptDao())
 
     val demoEngine: TranscriptionEngine = FakeEngine()
 

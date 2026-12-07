@@ -147,3 +147,15 @@ Romanian is measured first: if tiny is unusable there, policy row 4 is the whole
 Whisper tiny int8 + Silero VAD on a Pixel emulator: 6.6 s of audio in 0.56 s (RTF 0.08); silence is
 rejected before inference so there is no hallucination. Full app path verified: record → engine →
 clean-up → detail.
+
+## Progress
+
+- **P0 done** (2026-12-07): `app-idea.md`, `reflection.md`, dated `AI_USE_LOG.md`, CI workflow, WER
+  recording script, plan aligned to the course.
+- **P1 done** (2026-12-07): `:data` module, Room v1 (transcripts, sync_jobs, settings), schema
+  exported, `RoomTranscriptRepository`, Room-backed `AppSettings`, `AutomaticMode` + 11 truth-table
+  tests, and a DAO test on the device. Verified on the emulator: a transcript and the engine choice
+  survive `force-stop`.
+- **Next**: P2 remote tier (Retrofit, base URL from an environment variable), then P3 sync worker,
+  constraints, notifications and the draft/refined toggle.
+

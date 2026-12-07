@@ -19,7 +19,12 @@ Working end to end:
 - Runtime permission flow with rationale, graceful denial and a path to app settings.
 - Unit tests for the state/formatting layer and an instrumented test that runs real inference.
 
-Not built yet: voice keyboard (IME), persistence across launches, sync, LLM post-processing.
+Not built yet: cloud refinement (the remote tier and the sync worker), the voice keyboard, LLM
+post-processing.
+
+M2 in progress: Room is now the source of truth for transcripts and settings, the automatic-mode
+policy is implemented and unit tested, and the DAO runs against a real database in an instrumented
+test. Next: the remote tier, the WorkManager sync and the notification permission.
 
 ## Progress (M1)
 

@@ -7,10 +7,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import ro.akop.openflow.core.data.InMemoryTranscriptRepository
+import ro.akop.openflow.core.data.SyncState
 import ro.akop.openflow.core.post.RuleBasedTextPostProcessor
 import ro.akop.openflow.core.stt.FakeEngine
 import ro.akop.openflow.core.stt.PcmAudio
@@ -39,10 +41,12 @@ class RecordViewModelTest {
         advanceUntilIdle()
 
         assertEquals("transcript-1", viewModel.saved.first())
-        val transcript = repository.transcripts.value.single()
+        val transcript = repository.transcripts.first().single()
         assertEquals("Hello world.", transcript.text)
         assertEquals(1_000L, transcript.durationMs)
         assertEquals("fake", transcript.engineId)
+        assertEquals(SyncState.LOCAL_DRAFT, transcript.syncState)
+        assertNull(transcript.refinedText)
         assertNotNull(transcript.audioPath)
         assertTrue(File(transcript.audioPath!!).exists())
     }
@@ -58,7 +62,7 @@ class RecordViewModelTest {
         advanceUntilIdle()
 
         assertEquals(RecordPhase.Failed, viewModel.state.value.phase)
-        assertTrue(repository.transcripts.value.isEmpty())
+        assertTrue(repository.transcripts.first().isEmpty())
     }
 
     private fun viewModel(

@@ -31,6 +31,7 @@ jobs:
           ./gradlew
           :app:assembleDebug
           :core:testDebugUnitTest
+          :data:testDebugUnitTest
           :app:testDebugUnitTest
           --stacktrace
 

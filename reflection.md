@@ -61,3 +61,11 @@ AI gave me a convincing interface and a surprisingly good native integration; wh
 is the part that makes the app survivable — a database that owns its files, a queue that survives the
 process, and a measured reason to choose one engine over the other — because those are decisions about
 this app's constraints, not patterns it can copy.
+
+## Update after M2 (2026-12-07)
+
+The “kill and reopen” row above describes the M1 prototype. M2 replaced the in-memory repository with
+Room, and the check was re-run on the emulator: a dictation survived `force-stop` and a relaunch, and
+so did the engine choice, which now lives in the same database. The orphaned-audio problem is still
+open until the sync layer owns audio deletion rather than the screen that created the file.
+
