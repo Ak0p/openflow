@@ -17,3 +17,6 @@ captures/
 /libs/*.jar
 /models/
 *.onnx
+
+# Voice recordings are personal and large.
+/measurements/audio/
