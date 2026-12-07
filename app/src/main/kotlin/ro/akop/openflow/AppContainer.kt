@@ -11,12 +11,14 @@ import ro.akop.openflow.core.post.RuleBasedTextPostProcessor
 import ro.akop.openflow.core.post.TextPostProcessor
 import ro.akop.openflow.core.stt.FakeEngine
 import ro.akop.openflow.core.stt.TranscriptionEngine
+import ro.akop.openflow.core.stt.remote.RemoteTranscriber
 import ro.akop.openflow.core.stt.whisper.ModelStore
 import ro.akop.openflow.core.stt.whisper.WhisperEngine
 import ro.akop.openflow.core.stt.whisper.WhisperTiny
 import ro.akop.openflow.data.AppSettings
 import ro.akop.openflow.data.EngineChoice
 import ro.akop.openflow.data.local.OpenFlowDatabase
+import ro.akop.openflow.data.remote.RemoteTier
 import ro.akop.openflow.data.repository.RoomTranscriptRepository
 import java.io.File
 
@@ -45,6 +47,10 @@ class AppContainer(context: Context) {
         WhisperEngine(modelDir = modelStore.directoryFor(WhisperTiny.model))
 
     val recorder = AudioRecorder()
+
+    /** Cloud tier. The base URL comes from `OPENFLOW_REMOTE_BASE_URL` at build time. */
+    val remoteTranscriber: RemoteTranscriber =
+        RemoteTier.create(BuildConfig.REMOTE_BASE_URL, BuildConfig.REMOTE_API_KEY)
 
     val recordingsDir: File = File(appContext.filesDir, "recordings")
 

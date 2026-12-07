@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug only: the demo server runs over plain HTTP on the development machine
+  (10.0.2.2 from the emulator, or a Tailscale address). Release builds keep the
+  platform default and therefore require HTTPS.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

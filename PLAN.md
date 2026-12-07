@@ -156,6 +156,9 @@ clean-up → detail.
   exported, `RoomTranscriptRepository`, Room-backed `AppSettings`, `AutomaticMode` + 11 truth-table
   tests, and a DAO test on the device. Verified on the emulator: a transcript and the engine choice
   survive `force-stop`.
-- **Next**: P2 remote tier (Retrofit, base URL from an environment variable), then P3 sync worker,
-  constraints, notifications and the draft/refined toggle.
+- **P2 started** (2026-12-07): Retrofit + OkHttp client for the OpenAI-compatible endpoint,
+  `RemoteTranscriber` with typed failures (network / unauthorized / rejected / server), base URL and
+  key injected through `OPENFLOW_REMOTE_BASE_URL` and `OPENFLOW_REMOTE_API_KEY`, and five
+  MockWebServer tests. The sync worker and the draft/refined UI are next.
+- **Next**: P3 sync worker, constraints, notifications and the draft/refined toggle.
 

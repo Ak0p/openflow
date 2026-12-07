@@ -86,6 +86,21 @@ Data flow for one dictation: `AudioRecorder` → `PcmAudio` → engine → `Flow
 `RecordViewModel` collects segments, applies `TextPostProcessor`, writes the WAV, adds a
 `Transcript` to the repository, and navigates to its detail screen.
 
+## Cloud tier (client ready, worker next)
+
+The remote client speaks the OpenAI-compatible transcription endpoint
+(`POST /v1/audio/transcriptions`, multipart). It works against a local faster-whisper server or
+against OpenAI itself. The base URL and key are injected at build time, never committed:
+
+```bash
+./gradlew :app:installDebug -Popenflow.remoteBaseUrl=http://100.x.y.z:8000/
+# or: OPENFLOW_REMOTE_BASE_URL=... OPENFLOW_REMOTE_API_KEY=... ./gradlew :app:installDebug
+```
+
+The default is `http://10.0.2.2:8000/` (the development machine, as seen from the emulator). On a
+physical phone set the Mac's Tailscale address. Debug builds allow cleartext HTTP; release builds
+require HTTPS.
+
 ## Known limits
 
 - Transcripts are in memory: they survive configuration changes, not process death. Room is
