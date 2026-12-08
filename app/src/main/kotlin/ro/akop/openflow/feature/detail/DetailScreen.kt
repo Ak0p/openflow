@@ -29,8 +29,10 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,9 +61,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import ro.akop.openflow.AppContainer
+import ro.akop.openflow.core.data.SyncState
 import ro.akop.openflow.core.data.Transcript
 import ro.akop.openflow.ui.engineLabel
 import ro.akop.openflow.ui.formatDuration
+import ro.akop.openflow.ui.syncLabel
 import java.text.DateFormat
 import java.util.Date
 
@@ -94,11 +98,7 @@ fun DetailScreen(
                     }
                 },
                 actions = {
-                    val transcript = state.transcript
-                    if (transcript != null) {
-                        IconButton(onClick = { context.share(transcript.text) }) {
-                            Icon(Icons.Outlined.Share, contentDescription = "Share")
-                        }
+                    if (state.transcript != null) {
                         IconButton(onClick = { confirmDelete = true }) {
                             Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete")
                         }
@@ -119,11 +119,12 @@ fun DetailScreen(
             transcript != null -> DetailContent(
                 transcript = transcript,
                 modifier = modifier,
-                onCopy = {
-                    context.copyToClipboard(transcript.text)
+                onCopy = { text ->
+                    context.copyToClipboard(text)
                     scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
                 },
-                onShare = { context.share(transcript.text) },
+                onShare = { text -> context.share(text) },
+                onRetry = viewModel::retryRefinement,
             )
 
             state.isLoading -> Unit
@@ -163,10 +164,15 @@ fun DetailScreen(
 private fun DetailContent(
     transcript: Transcript,
     modifier: Modifier = Modifier,
-    onCopy: () -> Unit,
-    onShare: () -> Unit,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val hasRefined = !transcript.refinedText.isNullOrBlank()
+    var showRefined by remember(transcript.id) { mutableStateOf(hasRefined) }
+    val showingRefined = showRefined && hasRefined
+    val text = if (showingRefined) transcript.refinedText.orEmpty() else transcript.text
 
     Column(
         modifier = modifier
@@ -179,10 +185,26 @@ private fun DetailContent(
         ) {
             MetaPill(formatTimestamp(transcript.createdAt))
             MetaPill(formatDuration(transcript.durationMs))
-            MetaPill(engineLabel(transcript.engineId))
+            MetaPill(syncLabel(transcript.syncState, transcript.engineId))
         }
 
         Spacer(Modifier.height(16.dp))
+
+        if (hasRefined) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !showingRefined,
+                    onClick = { showRefined = false },
+                    label = { Text("On-device draft") },
+                )
+                FilterChip(
+                    selected = showingRefined,
+                    onClick = { showRefined = true },
+                    label = { Text("Cloud refined") },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
 
         Card(
             colors = CardDefaults.cardColors(
@@ -190,35 +212,93 @@ private fun DetailContent(
             ),
             shape = RoundedCornerShape(20.dp),
         ) {
-            SelectionContainer {
-                Text(
-                    text = transcript.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(20.dp),
-                )
+            if (text.isBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "Transcribing in the cloud…",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            } else {
+                SelectionContainer {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(20.dp),
+                    )
+                }
             }
         }
 
-        transcript.inferenceMs?.let { inferenceMs ->
+        val remoteLatencyMs = transcript.remoteLatencyMs
+        val inferenceMs = transcript.inferenceMs
+        val detailLine = when {
+            showingRefined && remoteLatencyMs != null ->
+                "Refined in ${"%.1f".format(remoteLatencyMs / 1000.0)}s · " +
+                    engineLabel(transcript.remoteEngine.orEmpty())
+
+            inferenceMs != null ->
+                "Transcribed in ${"%.1f".format(inferenceMs / 1000.0)}s · " +
+                    "${formatDuration(transcript.durationMs)} of audio"
+
+            else -> null
+        }
+
+        detailLine?.let {
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Transcribed in ${"%.1f".format(inferenceMs / 1000.0)}s · " +
-                    "${formatDuration(transcript.durationMs)} of audio",
+                text = it,
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
 
+        transcript.policyReason?.let { reason ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Automatic mode: $reason",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+
+        if (transcript.syncState == SyncState.REMOTE_FAILED) {
+            Spacer(Modifier.height(16.dp))
+            FilledTonalButton(onClick = onRetry) {
+                Text("Retry refinement")
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalButton(onClick = onCopy, modifier = Modifier.weight(1f)) {
+            FilledTonalButton(
+                onClick = { onCopy(text) },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.weight(1f),
+            ) {
                 Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Copy")
             }
-            OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f)) {
+            OutlinedButton(
+                onClick = { onShare(text) },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.weight(1f),
+            ) {
                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Share")

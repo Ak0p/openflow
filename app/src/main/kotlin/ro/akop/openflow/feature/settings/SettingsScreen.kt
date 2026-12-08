@@ -1,5 +1,14 @@
 package ro.akop.openflow.feature.settings
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +35,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,15 +50,24 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ro.akop.openflow.AppContainer
 import ro.akop.openflow.core.stt.whisper.WhisperTiny
+import ro.akop.openflow.data.DictationLanguage
 import ro.akop.openflow.data.EngineChoice
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +80,23 @@ fun SettingsScreen(
     val modelState by viewModel.modelState.collectAsStateWithLifecycle()
     val engineChoice by container.settings.engineChoice.collectAsStateWithLifecycle()
     val postProcessing by container.settings.postProcessing.collectAsStateWithLifecycle()
+    val language by container.settings.language.collectAsStateWithLifecycle()
+    val neverUpload by container.settings.neverUpload.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    var notificationsGranted by remember { mutableStateOf(context.hasNotificationPermission()) }
+    var notificationDenied by rememberSaveable { mutableStateOf(false) }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationsGranted = granted
+        notificationDenied = !granted
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationsGranted = context.hasNotificationPermission()
+    }
 
     val modelReady = modelState is ModelUiState.Ready
 
@@ -163,6 +199,110 @@ fun SettingsScreen(
                         checked = postProcessing,
                         onCheckedChange = { container.settings.setPostProcessing(it) },
                     )
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            SectionTitle("Language")
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LanguageChip(
+                    label = "Auto",
+                    selected = language == DictationLanguage.AUTO,
+                    onSelect = { container.settings.setLanguage(DictationLanguage.AUTO) },
+                )
+                LanguageChip(
+                    label = "Română",
+                    selected = language == DictationLanguage.ROMANIAN,
+                    onSelect = { container.settings.setLanguage(DictationLanguage.ROMANIAN) },
+                )
+                LanguageChip(
+                    label = "English",
+                    selected = language == DictationLanguage.ENGLISH,
+                    onSelect = { container.settings.setLanguage(DictationLanguage.ENGLISH) },
+                )
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            SectionTitle("Automatic mode")
+
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Never upload audio", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Forces local-only. Otherwise the policy weighs network, battery, " +
+                                "heat and language before queueing a refinement.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = neverUpload,
+                        onCheckedChange = { container.settings.setNeverUpload(it) },
+                    )
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Spacer(Modifier.height(28.dp))
+
+                SectionTitle("Notifications")
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Refinement alerts", style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (notificationsGranted) {
+                                    "On — you'll be told when a cloud refinement lands."
+                                } else {
+                                    "Off — the queue still runs, silently."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (!notificationsGranted) {
+                            Spacer(Modifier.width(12.dp))
+                            FilledTonalButton(
+                                onClick = {
+                                    if (notificationDenied) {
+                                        context.openNotificationSettings()
+                                    } else {
+                                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
+                            ) {
+                                Text(if (notificationDenied) "Settings" else "Allow")
+                            }
+                        }
+                    }
                 }
             }
 
@@ -296,8 +436,7 @@ private fun ModelCard(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
+private fun SectionTitle(text: String) {    Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -338,4 +477,29 @@ private fun EngineRow(
         }
         Spacer(Modifier.width(8.dp))
     }
+}
+
+@Composable
+private fun LanguageChip(label: String, selected: Boolean, onSelect: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onSelect,
+        label = { Text(label) },
+    )
+}
+
+private fun Context.hasNotificationPermission(): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+
+private fun Context.openNotificationSettings() {
+    startActivity(
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 }

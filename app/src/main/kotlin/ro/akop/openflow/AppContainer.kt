@@ -20,6 +20,9 @@ import ro.akop.openflow.data.EngineChoice
 import ro.akop.openflow.data.local.OpenFlowDatabase
 import ro.akop.openflow.data.remote.RemoteTier
 import ro.akop.openflow.data.repository.RoomTranscriptRepository
+import ro.akop.openflow.device.AndroidDeviceSnapshot
+import ro.akop.openflow.sync.SyncNotifier
+import ro.akop.openflow.sync.SyncScheduler
 import java.io.File
 
 /**
@@ -37,6 +40,14 @@ class AppContainer(context: Context) {
     val settings = AppSettings(database.settingsDao(), appScope)
 
     val transcripts: TranscriptRepository = RoomTranscriptRepository(database.transcriptDao())
+
+    val syncJobs = database.syncJobDao()
+
+    val notifier = SyncNotifier(appContext)
+
+    val deviceState = AndroidDeviceSnapshot(appContext)
+
+    val syncScheduler by lazy { SyncScheduler(appContext, transcripts, syncJobs) }
 
     val demoEngine: TranscriptionEngine = FakeEngine()
 

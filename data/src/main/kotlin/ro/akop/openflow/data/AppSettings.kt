@@ -13,6 +13,21 @@ enum class EngineChoice {
     ON_DEVICE,
 }
 
+enum class DictationLanguage {
+    AUTO,
+    ROMANIAN,
+    ENGLISH,
+    ;
+
+    /** null means "let the engine detect it". */
+    val apiCode: String?
+        get() = when (this) {
+            AUTO -> null
+            ROMANIAN -> "ro"
+            ENGLISH -> "en"
+        }
+}
+
 /**
  * Room-backed preferences with a synchronous in-memory mirror.
  *
@@ -34,6 +49,9 @@ class AppSettings(
     private val _neverUpload = MutableStateFlow(false)
     val neverUpload: StateFlow<Boolean> = _neverUpload.asStateFlow()
 
+    private val _language = MutableStateFlow(DictationLanguage.AUTO)
+    val language: StateFlow<DictationLanguage> = _language.asStateFlow()
+
     init {
         scope.launch {
             dao.observeAll().collect { rows ->
@@ -50,6 +68,10 @@ class AppSettings(
                 values[KEY_NEVER_UPLOAD]
                     ?.toBooleanStrictOrNull()
                     ?.let { _neverUpload.value = it }
+
+                values[KEY_LANGUAGE]
+                    ?.let { raw -> runCatching { DictationLanguage.valueOf(raw) }.getOrNull() }
+                    ?.let { _language.value = it }
             }
         }
     }
@@ -69,6 +91,11 @@ class AppSettings(
         write(KEY_NEVER_UPLOAD, enabled.toString())
     }
 
+    fun setLanguage(language: DictationLanguage) {
+        _language.value = language
+        write(KEY_LANGUAGE, language.name)
+    }
+
     private fun write(key: String, value: String) {
         scope.launch { dao.upsert(SettingEntity(key = key, value = value)) }
     }
@@ -77,5 +104,6 @@ class AppSettings(
         const val KEY_ENGINE = "engine"
         const val KEY_POST_PROCESSING = "post_processing"
         const val KEY_NEVER_UPLOAD = "never_upload"
+        const val KEY_LANGUAGE = "language"
     }
 }

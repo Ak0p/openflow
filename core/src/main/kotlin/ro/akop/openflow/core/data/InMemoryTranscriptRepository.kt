@@ -25,6 +25,14 @@ class InMemoryTranscriptRepository : TranscriptRepository {
         }
     }
 
+    override suspend fun markState(id: String, state: SyncState) {
+        this.state.update { current ->
+            current.map { transcript ->
+                if (transcript.id == id) transcript.copy(syncState = state) else transcript
+            }
+        }
+    }
+
     override suspend fun applyRemote(
         id: String,
         text: String,

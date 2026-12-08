@@ -10,6 +10,9 @@ interface TranscriptRepository {
 
     suspend fun add(transcript: Transcript)
 
+    /** The sync layer moves a transcript between QUEUED / UPLOADING / FAILED. */
+    suspend fun markState(id: String, state: SyncState)
+
     /** Called by the sync layer when the cloud returns a better text. */
     suspend fun applyRemote(
         id: String,

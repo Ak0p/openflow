@@ -22,9 +22,10 @@ Working end to end:
 Not built yet: cloud refinement (the remote tier and the sync worker), the voice keyboard, LLM
 post-processing.
 
-M2 in progress: Room is now the source of truth for transcripts and settings, the automatic-mode
-policy is implemented and unit tested, and the DAO runs against a real database in an instrumented
-test. Next: the remote tier, the WorkManager sync and the notification permission.
+M2 in progress: Room is the source of truth for transcripts and settings; the automatic-mode policy is
+implemented and unit tested; recording now decides the route, stores the reason, and queues the audio;
+a WorkManager worker uploads it under the policy's constraints and notifies when the refinement lands.
+Next: the LLM download worker and the measurements on the Pixel.
 
 ## Progress (M1)
 

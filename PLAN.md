@@ -160,5 +160,10 @@ clean-up → detail.
   `RemoteTranscriber` with typed failures (network / unauthorized / rejected / server), base URL and
   key injected through `OPENFLOW_REMOTE_BASE_URL` and `OPENFLOW_REMOTE_API_KEY`, and five
   MockWebServer tests. The sync worker and the draft/refined UI are next.
-- **Next**: P3 sync worker, constraints, notifications and the draft/refined toggle.
+- **P3 done** (2026-12-08): the recording flow calls `AutomaticMode` with a real device snapshot,
+  stores the decision and reason, and queues the audio; `SyncWorker` uploads under the policy's
+  constraints with exponential backoff and terminal/retryable failure classification;
+  `POST_NOTIFICATIONS` has a rationale/denial path and the worker posts when a refinement lands; the
+  detail screen toggles draft vs refined and the list shows the sync state.
+- **Next**: P4 LLM downloader, then P5 measurements on the Pixel and `SYSTEMS.md`.
 

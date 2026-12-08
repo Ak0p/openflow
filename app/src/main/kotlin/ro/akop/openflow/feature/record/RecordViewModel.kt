@@ -20,13 +20,20 @@ import kotlinx.coroutines.withContext
 import ro.akop.openflow.AppContainer
 import ro.akop.openflow.core.audio.Recorder
 import ro.akop.openflow.core.audio.WavWriter
+import ro.akop.openflow.core.data.SyncState
 import ro.akop.openflow.core.data.Transcript
 import ro.akop.openflow.core.data.TranscriptRepository
+import ro.akop.openflow.core.policy.AutomaticMode
+import ro.akop.openflow.core.policy.DeviceSnapshotProvider
+import ro.akop.openflow.core.policy.RecordingFacts
+import ro.akop.openflow.core.policy.RoutingDecision
+import ro.akop.openflow.core.policy.UploadPolicy
 import ro.akop.openflow.core.post.TextPostProcessor
 import ro.akop.openflow.core.stt.PcmAudio
 import ro.akop.openflow.core.stt.SttError
 import ro.akop.openflow.core.stt.SttEvent
 import ro.akop.openflow.core.stt.TranscriptionEngine
+import ro.akop.openflow.sync.SyncQueue
 import java.io.File
 import java.util.UUID
 
@@ -56,6 +63,10 @@ class RecordViewModel(
     private val repository: TranscriptRepository,
     private val postProcessor: TextPostProcessor,
     private val recordingsDir: File,
+    private val deviceState: DeviceSnapshotProvider,
+    private val syncScheduler: SyncQueue,
+    private val neverUpload: Boolean,
+    private val language: String?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
@@ -105,8 +116,20 @@ class RecordViewModel(
             return
         }
 
+        val decision = AutomaticMode.decide(
+            device = deviceState.snapshot(),
+            recording = RecordingFacts(durationMs = audio.durationMs, language = language),
+            neverUpload = neverUpload,
+        )
+
         _state.update { it.copy(phase = RecordPhase.Transcribing, level = 0f, previewText = "") }
-        transcribe(audio)
+
+        if (decision.runLocal) {
+            transcribe(audio, decision)
+        } else {
+            // The policy decided the phone should not do the work (e.g. it is too hot).
+            workJob = viewModelScope.launch { persistForCloudOnly(audio, decision) }
+        }
     }
 
     /** Called when the screen goes away or the app is backgrounded mid-recording. */
@@ -128,7 +151,7 @@ class RecordViewModel(
         _state.update { it.copy(phase = RecordPhase.Preparing, level = 0f, elapsedMs = 0) }
     }
 
-    private fun transcribe(audio: PcmAudio) {
+    private fun transcribe(audio: PcmAudio, decision: RoutingDecision) {
         workJob = viewModelScope.launch {
             val startedAt = clock()
             var finalText: String? = null
@@ -136,7 +159,7 @@ class RecordViewModel(
             var inferenceMs = 0L
 
             try {
-                engine.transcribe(audio).collect { event ->
+                engine.transcribe(audio, language).collect { event ->
                     when (event) {
                         is SttEvent.Partial -> _state.update { it.copy(previewText = event.text) }
 
@@ -173,16 +196,26 @@ class RecordViewModel(
                 rawText = text,
                 audioMs = audioMs,
                 inferenceMs = if (inferenceMs > 0) inferenceMs else clock() - startedAt,
+                decision = decision,
             )
         }
     }
 
-    private suspend fun persist(audio: PcmAudio, rawText: String, audioMs: Long, inferenceMs: Long) {
+    private suspend fun persist(
+        audio: PcmAudio,
+        rawText: String,
+        audioMs: Long,
+        inferenceMs: Long,
+        decision: RoutingDecision,
+    ) {
         val id = newId()
         val text = postProcessor.process(rawText).ifBlank { rawText }
 
-        val wav = withContext(ioDispatcher) {
-            runCatching { WavWriter.write(audio, File(recordingsDir, "$id.wav")) }.getOrNull()
+        val wav = writeAudio(audio, id)
+        val syncState = if (decision.upload == UploadPolicy.NEVER) {
+            SyncState.LOCAL_ONLY
+        } else {
+            SyncState.QUEUED
         }
 
         repository.add(
@@ -191,15 +224,59 @@ class RecordViewModel(
                 text = text,
                 createdAt = clock(),
                 durationMs = audioMs,
+                language = language,
                 engineId = engine.id,
                 inferenceMs = inferenceMs,
                 audioPath = wav?.absolutePath,
+                syncState = syncState,
+                policyReason = decision.reason,
             ),
         )
+
+        if (decision.upload != UploadPolicy.NEVER) {
+            syncScheduler.enqueue(id, decision.upload)
+        }
 
         _state.update { it.copy(phase = RecordPhase.Saved) }
         _saved.send(id)
     }
+
+    /**
+     * The "hot phone" branch: no local draft at all, the audio goes straight to the queue.
+     * The list shows a placeholder until the worker writes the refined text.
+     */
+    private suspend fun persistForCloudOnly(audio: PcmAudio, decision: RoutingDecision) {
+        val id = newId()
+        val wav = writeAudio(audio, id)
+        if (wav == null) {
+            fail("Could not save the recording for upload.")
+            return
+        }
+
+        repository.add(
+            Transcript(
+                id = id,
+                text = "",
+                createdAt = clock(),
+                durationMs = audio.durationMs,
+                language = language,
+                engineId = "cloud-pending",
+                inferenceMs = null,
+                audioPath = wav.absolutePath,
+                syncState = SyncState.QUEUED,
+                policyReason = decision.reason,
+            ),
+        )
+        syncScheduler.enqueue(id, decision.upload)
+
+        _state.update { it.copy(phase = RecordPhase.Saved) }
+        _saved.send(id)
+    }
+
+    private suspend fun writeAudio(audio: PcmAudio, id: String): File? =
+        withContext(ioDispatcher) {
+            runCatching { WavWriter.write(audio, File(recordingsDir, "$id.wav")) }.getOrNull()
+        }
 
     private fun fail(message: String) {
         _state.update { it.copy(phase = RecordPhase.Failed, error = message, level = 0f) }
@@ -232,6 +309,10 @@ class RecordViewModel(
                     repository = container.transcripts,
                     postProcessor = container.postProcessor(),
                     recordingsDir = container.recordingsDir,
+                    deviceState = container.deviceState,
+                    syncScheduler = container.syncScheduler,
+                    neverUpload = container.settings.neverUpload.value,
+                    language = container.settings.language.value.apiCode,
                 )
             }
         }

@@ -23,6 +23,10 @@ class RoomTranscriptRepository(
         dao.upsert(transcript.toEntity())
     }
 
+    override suspend fun markState(id: String, state: SyncState) {
+        dao.updateState(id, state)
+    }
+
     override suspend fun applyRemote(
         id: String,
         text: String,

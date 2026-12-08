@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import ro.akop.openflow.AppContainer
 import ro.akop.openflow.core.data.Transcript
 import ro.akop.openflow.core.data.TranscriptRepository
+import ro.akop.openflow.sync.SyncQueue
 import ro.akop.openflow.ui.nav.DetailRoute
 import java.io.File
 
@@ -29,6 +30,7 @@ data class DetailUiState(
 class DetailViewModel(
     savedStateHandle: SavedStateHandle,
     private val repository: TranscriptRepository,
+    private val syncScheduler: SyncQueue,
 ) : ViewModel() {
 
     private val transcriptId: String = savedStateHandle.toRoute<DetailRoute>().transcriptId
@@ -48,9 +50,14 @@ class DetailViewModel(
         val audioPath = state.value.transcript?.audioPath
         viewModelScope.launch {
             repository.delete(transcriptId)
+            syncScheduler.cancel(transcriptId)
             audioPath?.let { runCatching { File(it).delete() } }
             _deleted.send(Unit)
         }
+    }
+
+    fun retryRefinement() {
+        viewModelScope.launch { syncScheduler.retry(transcriptId) }
     }
 
     companion object {
@@ -59,6 +66,7 @@ class DetailViewModel(
                 DetailViewModel(
                     savedStateHandle = createSavedStateHandle(),
                     repository = container.transcripts,
+                    syncScheduler = container.syncScheduler,
                 )
             }
         }
