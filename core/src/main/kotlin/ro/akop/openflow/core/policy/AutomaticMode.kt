@@ -65,14 +65,30 @@ object AutomaticMode {
     fun decide(
         device: DeviceSnapshot,
         recording: RecordingFacts,
-        neverUpload: Boolean,
+        placement: Placement,
     ): RoutingDecision {
-        if (neverUpload) {
+        if (placement == Placement.LOCAL_ONLY) {
             return RoutingDecision(
                 runLocal = true,
                 upload = UploadPolicy.NEVER,
-                reason = "Never upload is on",
+                reason = "On-device only",
             )
+        }
+
+        if (placement == Placement.CLOUD_ONLY) {
+            return if (device.network == NetworkKind.NONE) {
+                RoutingDecision(
+                    runLocal = true,
+                    upload = UploadPolicy.WHEN_UNMETERED,
+                    reason = "Cloud only, but offline — local draft, upload when connected",
+                )
+            } else {
+                RoutingDecision(
+                    runLocal = false,
+                    upload = UploadPolicy.ANY_NETWORK,
+                    reason = "Cloud only",
+                )
+            }
         }
 
         if (device.network == NetworkKind.NONE) {

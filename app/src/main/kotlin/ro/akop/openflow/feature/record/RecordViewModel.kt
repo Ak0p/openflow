@@ -25,6 +25,7 @@ import ro.akop.openflow.core.data.Transcript
 import ro.akop.openflow.core.data.TranscriptRepository
 import ro.akop.openflow.core.policy.AutomaticMode
 import ro.akop.openflow.core.policy.DeviceSnapshotProvider
+import ro.akop.openflow.core.policy.Placement
 import ro.akop.openflow.core.policy.RecordingFacts
 import ro.akop.openflow.core.policy.RoutingDecision
 import ro.akop.openflow.core.policy.UploadPolicy
@@ -65,14 +66,15 @@ class RecordViewModel(
     private val recordingsDir: File,
     private val deviceState: DeviceSnapshotProvider,
     private val syncScheduler: SyncQueue,
-    private val neverUpload: Boolean,
+    private val placement: Placement,
+    private val localEngineIsDemo: Boolean,
     private val language: String?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(RecordUiState(engineName = engine.displayName))
+    private val _state = MutableStateFlow(RecordUiState(engineName = engineLabelForUi()))
     val state: StateFlow<RecordUiState> = _state.asStateFlow()
 
     private val _saved = Channel<String>(Channel.BUFFERED)
@@ -87,14 +89,14 @@ class RecordViewModel(
         if (phase == RecordPhase.Recording || phase == RecordPhase.Transcribing) return
 
         segments.clear()
-        _state.value = RecordUiState(phase = RecordPhase.Preparing, engineName = engine.displayName)
+        _state.value = RecordUiState(phase = RecordPhase.Preparing, engineName = engineLabelForUi())
 
         if (!recorder.start()) {
             fail("The microphone is busy or unavailable.")
             return
         }
 
-        _state.value = RecordUiState(phase = RecordPhase.Recording, engineName = engine.displayName)
+        _state.value = RecordUiState(phase = RecordPhase.Recording, engineName = engineLabelForUi())
         statusJob = viewModelScope.launch {
             recorder.status.collect { status ->
                 if (_state.value.phase != RecordPhase.Recording) return@collect
@@ -116,10 +118,12 @@ class RecordViewModel(
             return
         }
 
-        val decision = AutomaticMode.decide(
-            device = deviceState.snapshot(),
-            recording = RecordingFacts(durationMs = audio.durationMs, language = language),
-            neverUpload = neverUpload,
+        val decision = effectiveDecision(
+            AutomaticMode.decide(
+                device = deviceState.snapshot(),
+                recording = RecordingFacts(durationMs = audio.durationMs, language = language),
+                placement = placement,
+            ),
         )
 
         _state.update { it.copy(phase = RecordPhase.Transcribing, level = 0f, previewText = "") }
@@ -150,6 +154,19 @@ class RecordViewModel(
         recorder.stop()
         _state.update { it.copy(phase = RecordPhase.Preparing, level = 0f, elapsedMs = 0) }
     }
+
+    private fun engineLabelForUi(): String =
+        if (placement == Placement.CLOUD_ONLY) "Cloud only" else engine.displayName
+
+    private fun effectiveDecision(decision: RoutingDecision): RoutingDecision =        if (localEngineIsDemo && decision.runLocal) {
+            // A fake draft is not worth uploading: keep the demo transcript local.
+            decision.copy(
+                upload = UploadPolicy.NEVER,
+                reason = "Demo engine — model not installed, nothing uploaded",
+            )
+        } else {
+            decision
+        }
 
     private fun transcribe(audio: PcmAudio, decision: RoutingDecision) {
         workJob = viewModelScope.launch {
@@ -311,7 +328,8 @@ class RecordViewModel(
                     recordingsDir = container.recordingsDir,
                     deviceState = container.deviceState,
                     syncScheduler = container.syncScheduler,
-                    neverUpload = container.settings.neverUpload.value,
+                    placement = container.settings.placement.value,
+                    localEngineIsDemo = container.isUsingDemoEngine(),
                     language = container.settings.language.value.apiCode,
                 )
             }

@@ -16,7 +16,6 @@ import ro.akop.openflow.core.stt.whisper.ModelStore
 import ro.akop.openflow.core.stt.whisper.WhisperEngine
 import ro.akop.openflow.core.stt.whisper.WhisperTiny
 import ro.akop.openflow.data.AppSettings
-import ro.akop.openflow.data.EngineChoice
 import ro.akop.openflow.data.local.OpenFlowDatabase
 import ro.akop.openflow.data.remote.RemoteTier
 import ro.akop.openflow.data.repository.RoomTranscriptRepository
@@ -68,16 +67,10 @@ class AppContainer(context: Context) {
     private val ruleBasedPostProcessor = RuleBasedTextPostProcessor()
     private val noOpPostProcessor = NoOpTextPostProcessor()
 
-    fun engine(choice: EngineChoice = settings.engineChoice.value): TranscriptionEngine =
-        when (choice) {
-            EngineChoice.DEMO -> demoEngine
-            EngineChoice.ON_DEVICE -> localEngine
-        }
+    fun isUsingDemoEngine(): Boolean = !modelStore.isComplete(WhisperTiny.model)
 
-    fun isEngineAvailable(choice: EngineChoice): Boolean = when (choice) {
-        EngineChoice.DEMO -> true
-        EngineChoice.ON_DEVICE -> modelStore.isComplete(WhisperTiny.model)
-    }
+    /** The local engine: Whisper when the model is installed, the demo engine until then. */
+    fun engine(): TranscriptionEngine = if (isUsingDemoEngine()) demoEngine else localEngine
 
     fun postProcessor(): TextPostProcessor =
         if (settings.postProcessing.value) ruleBasedPostProcessor else noOpPostProcessor

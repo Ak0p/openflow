@@ -282,8 +282,8 @@ private fun EmptyState(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Tap Dictate, speak naturally, and the text lands here. " +
-                "Audio is processed on the phone and never uploaded.",
+            text = "Tap Dictate, speak naturally, and the text lands here. Whisper runs on the " +
+                "phone; cloud refinement only happens when you allow it.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
 /**
- * Deterministic engine used by the UI shell, unit tests and the emulator.
+ * Deterministic engine used before the model is downloaded and by the JVM tests.
  * It exercises the exact same code path as the real engine, minus inference.
  */
 class FakeEngine(

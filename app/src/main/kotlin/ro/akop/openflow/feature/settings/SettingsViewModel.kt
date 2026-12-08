@@ -13,8 +13,7 @@ import ro.akop.openflow.AppContainer
 import ro.akop.openflow.core.stt.whisper.ModelStore
 import ro.akop.openflow.core.stt.whisper.SpeechModel
 import ro.akop.openflow.core.stt.whisper.WhisperTiny
-import ro.akop.openflow.data.AppSettings
-import ro.akop.openflow.data.EngineChoice
+import ro.akop.openflow.data.DictationLanguage
 
 sealed interface ModelUiState {
     data object Missing : ModelUiState
@@ -26,7 +25,6 @@ sealed interface ModelUiState {
 class SettingsViewModel(
     private val modelStore: ModelStore,
     private val model: SpeechModel,
-    private val settings: AppSettings,
 ) : ViewModel() {
 
     private val _modelState = MutableStateFlow(initialState())
@@ -41,7 +39,6 @@ class SettingsViewModel(
                 _modelState.value = ModelUiState.Downloading(progress)
             }.onSuccess {
                 _modelState.value = ModelUiState.Ready
-                settings.setEngineChoice(EngineChoice.ON_DEVICE)
             }.onFailure { failure ->
                 _modelState.value = ModelUiState.Failed(
                     failure.message ?: "The download did not finish.",
@@ -52,7 +49,6 @@ class SettingsViewModel(
 
     fun removeModel() {
         modelStore.remove(model)
-        settings.setEngineChoice(EngineChoice.DEMO)
         _modelState.value = ModelUiState.Missing
     }
 
@@ -65,7 +61,6 @@ class SettingsViewModel(
                 SettingsViewModel(
                     modelStore = container.modelStore,
                     model = WhisperTiny.model,
-                    settings = container.settings,
                 )
             }
         }

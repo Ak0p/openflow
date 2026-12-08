@@ -8,11 +8,11 @@ import org.junit.Test
 class AutomaticModeTest {
 
     @Test
-    fun `never upload wins over every other condition`() {
+    fun `local only wins over every other condition`() {
         val decision = AutomaticMode.decide(
             device = device(network = NetworkKind.WIFI, charging = true),
             recording = recording(language = "ro"),
-            neverUpload = true,
+            placement = Placement.LOCAL_ONLY,
         )
 
         assertTrue(decision.runLocal)
@@ -24,7 +24,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(network = NetworkKind.NONE),
             recording = recording(),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertTrue(decision.runLocal)
@@ -37,7 +37,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(battery = 9, charging = false),
             recording = recording(),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertTrue(decision.runLocal)
@@ -49,7 +49,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(battery = 9, charging = true),
             recording = recording(),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertEquals(UploadPolicy.WHEN_UNMETERED, decision.upload)
@@ -60,7 +60,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(thermal = ThermalLevel.SEVERE, network = NetworkKind.WIFI),
             recording = recording(),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertFalse(decision.runLocal)
@@ -72,7 +72,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(thermal = ThermalLevel.SEVERE, network = NetworkKind.CELLULAR),
             recording = recording(),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertTrue(decision.runLocal)
@@ -84,7 +84,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(network = NetworkKind.WIFI, charging = true),
             recording = recording(language = "ro"),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertTrue(decision.runLocal)
@@ -97,7 +97,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(network = NetworkKind.WIFI, charging = false),
             recording = recording(language = "ro"),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertEquals(UploadPolicy.WHEN_UNMETERED, decision.upload)
@@ -108,7 +108,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(network = NetworkKind.WIFI, charging = false),
             recording = recording(durationMs = AutomaticMode.LONG_RECORDING_MS + 1),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertEquals(UploadPolicy.ANY_NETWORK, decision.upload)
@@ -119,7 +119,7 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(network = NetworkKind.CELLULAR),
             recording = recording(),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertEquals(UploadPolicy.WHEN_CHARGING, decision.upload)
@@ -130,11 +130,36 @@ class AutomaticModeTest {
         val decision = AutomaticMode.decide(
             device = device(network = NetworkKind.WIFI, charging = false),
             recording = recording(language = "en", durationMs = 4_000),
-            neverUpload = false,
+            placement = Placement.AUTOMATIC,
         )
 
         assertTrue(decision.runLocal)
         assertEquals(UploadPolicy.WHEN_UNMETERED, decision.upload)
+    }
+
+    @Test
+    fun `cloud only skips local inference when online`() {
+        val decision = AutomaticMode.decide(
+            device = device(network = NetworkKind.WIFI),
+            recording = recording(),
+            placement = Placement.CLOUD_ONLY,
+        )
+
+        assertFalse(decision.runLocal)
+        assertEquals(UploadPolicy.ANY_NETWORK, decision.upload)
+    }
+
+    @Test
+    fun `cloud only falls back to a local draft while offline`() {
+        val decision = AutomaticMode.decide(
+            device = device(network = NetworkKind.NONE),
+            recording = recording(),
+            placement = Placement.CLOUD_ONLY,
+        )
+
+        assertTrue(decision.runLocal)
+        assertEquals(UploadPolicy.WHEN_UNMETERED, decision.upload)
+        assertTrue(decision.reason.contains("offline"))
     }
 
     private fun device(

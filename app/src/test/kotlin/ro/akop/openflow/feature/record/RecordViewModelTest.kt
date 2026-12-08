@@ -16,6 +16,7 @@ import ro.akop.openflow.core.data.SyncState
 import ro.akop.openflow.core.policy.DeviceSnapshot
 import ro.akop.openflow.core.policy.DeviceSnapshotProvider
 import ro.akop.openflow.core.policy.NetworkKind
+import ro.akop.openflow.core.policy.Placement
 import ro.akop.openflow.core.policy.ThermalLevel
 import ro.akop.openflow.core.policy.UploadPolicy
 import ro.akop.openflow.core.post.RuleBasedTextPostProcessor
@@ -71,10 +72,10 @@ class RecordViewModelTest {
     }
 
     @Test
-    fun `never upload keeps the transcript local and queues nothing`() =
+    fun `on-device only keeps the transcript local and queues nothing`() =
         runTest(mainDispatcherRule.dispatcher) {
             val repository = InMemoryTranscriptRepository()
-            val viewModel = viewModel(repository, oneSecondOfAudio, neverUpload = true)
+            val viewModel = viewModel(repository, oneSecondOfAudio, Placement.LOCAL_ONLY)
 
             viewModel.start()
             advanceUntilIdle()
@@ -104,7 +105,7 @@ class RecordViewModelTest {
     private fun viewModel(
         repository: InMemoryTranscriptRepository,
         audio: PcmAudio,
-        neverUpload: Boolean = false,
+        placement: Placement = Placement.AUTOMATIC,
     ): RecordViewModel {
         val recordingsDir = Files.createTempDirectory("openflow-recordings").toFile()
         return RecordViewModel(
@@ -115,7 +116,8 @@ class RecordViewModelTest {
             recordingsDir = recordingsDir,
             deviceState = wifiAndPower,
             syncScheduler = syncQueue,
-            neverUpload = neverUpload,
+            placement = placement,
+            localEngineIsDemo = false,
             language = "en",
             ioDispatcher = mainDispatcherRule.dispatcher,
             clock = { 1_000L },
