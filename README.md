@@ -2,6 +2,8 @@
 
 On-device speech to text for Android — a working demo in the spirit of Wispr Flow.
 
+> Architecture, data-layer and defence notes for the team: [GUIDE.md](GUIDE.md).
+
 Tap **Dictate**, speak, and the transcript lands in the app: copy it, share it, keep it.
 Recording and on-device inference happen on the phone; audio leaves it only when the placement
 allows a cloud refinement. No account.
