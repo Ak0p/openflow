@@ -1,7 +1,6 @@
 # AI-use log
 
-One row per meaningful interaction. The point is not to prove AI was used, but that what it produced
-was read, judged, and either kept or thrown away.
+The format keeps a row for every meaningful interaction with the model.
 
 | Date | What you were trying to do | What you prompted (short) | What the model produced | What you accepted or rejected, and WHY |
 |---|---|---|---|---|
