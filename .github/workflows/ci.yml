@@ -22,7 +22,9 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
+      # The ubuntu-latest image already ships the Android SDK and sets ANDROID_HOME.
+      # android-actions/setup-android@v3 currently fails on the removed 'tools' package,
+      # so the SDK is used as-is; AGP downloads any missing platform with accepted licenses.
 
       - uses: gradle/actions/setup-gradle@v4
 
