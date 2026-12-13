@@ -66,6 +66,7 @@ import ro.akop.openflow.AppContainer
 import ro.akop.openflow.core.data.Transcript
 import ro.akop.openflow.ui.engineLabel
 import ro.akop.openflow.ui.formatDuration
+import ro.akop.openflow.ui.syncLabel
 import java.text.DateFormat
 import java.util.Date
 
@@ -281,8 +282,8 @@ private fun EmptyState(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Tap Dictate, speak naturally, and the text lands here. " +
-                "Audio is processed on the phone and never uploaded.",
+            text = "Tap Dictate, speak naturally, and the text lands here. Whisper runs on the " +
+                "phone; cloud refinement only happens when you allow it.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -306,7 +307,7 @@ private fun TranscriptCard(transcript: Transcript, onClick: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
-                text = transcript.text,
+                text = transcript.displayText.ifBlank { "Transcribing in the cloud…" },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -317,7 +318,7 @@ private fun TranscriptCard(transcript: Transcript, onClick: () -> Unit) {
                 MetadataDot()
                 MetadataText(formatDuration(transcript.durationMs))
                 MetadataDot()
-                MetadataText(engineLabel(transcript.engineId))
+                MetadataText(syncLabel(transcript.syncState, transcript.engineId))
             }
         }
     }

@@ -2,8 +2,11 @@
 
 On-device speech to text for Android — a working demo in the spirit of Wispr Flow.
 
+> Architecture, data-layer and defence notes for the team: [GUIDE.md](GUIDE.md).
+
 Tap **Dictate**, speak, and the transcript lands in the app: copy it, share it, keep it.
-Recording, inference and storage all happen on the phone. No account, no upload.
+Recording and on-device inference happen on the phone; audio leaves it only when the placement
+allows a cloud refinement. No account.
 
 ## Status
 
@@ -19,7 +22,13 @@ Working end to end:
 - Runtime permission flow with rationale, graceful denial and a path to app settings.
 - Unit tests for the state/formatting layer and an instrumented test that runs real inference.
 
-Not built yet: voice keyboard (IME), persistence across launches, sync, LLM post-processing.
+Not built yet: cloud refinement (the remote tier and the sync worker), the voice keyboard, LLM
+post-processing.
+
+M2 in progress: Room is the source of truth for transcripts and settings; the automatic-mode policy is
+implemented and unit tested; recording now decides the route, stores the reason, and queues the audio;
+a WorkManager worker uploads it under the policy's constraints and notifies when the refinement lands.
+Next: the LLM download worker and the measurements on the Pixel.
 
 ## Progress (M1)
 
@@ -80,6 +89,21 @@ seam — that is the point of the interface.
 Data flow for one dictation: `AudioRecorder` → `PcmAudio` → engine → `Flow<SttEvent>` →
 `RecordViewModel` collects segments, applies `TextPostProcessor`, writes the WAV, adds a
 `Transcript` to the repository, and navigates to its detail screen.
+
+## Cloud tier (client ready, worker next)
+
+The remote client speaks the OpenAI-compatible transcription endpoint
+(`POST /v1/audio/transcriptions`, multipart). It works against a local faster-whisper server or
+against OpenAI itself. The base URL and key are injected at build time, never committed:
+
+```bash
+./gradlew :app:installDebug -Popenflow.remoteBaseUrl=http://100.x.y.z:8000/
+# or: OPENFLOW_REMOTE_BASE_URL=... OPENFLOW_REMOTE_API_KEY=... ./gradlew :app:installDebug
+```
+
+The default is `http://10.0.2.2:8000/` (the development machine, as seen from the emulator). On a
+physical phone set the Mac's Tailscale address. Debug builds allow cleartext HTTP; release builds
+require HTTPS.
 
 ## Known limits
 

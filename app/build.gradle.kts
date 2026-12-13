@@ -5,6 +5,14 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val remoteBaseUrl = providers.gradleProperty("openflow.remoteBaseUrl")
+    .orElse(providers.environmentVariable("OPENFLOW_REMOTE_BASE_URL"))
+    .orElse("http://10.0.2.2:8000/")
+
+val remoteApiKey = providers.gradleProperty("openflow.remoteApiKey")
+    .orElse(providers.environmentVariable("OPENFLOW_REMOTE_API_KEY"))
+    .orElse("")
+
 android {
     namespace = "ro.akop.openflow"
     compileSdk = 35
@@ -15,6 +23,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "REMOTE_BASE_URL", "\"${remoteBaseUrl.get()}\"")
+        buildConfigField("String", "REMOTE_API_KEY", "\"${remoteApiKey.get()}\"")
     }
 
     buildTypes {
@@ -38,6 +49,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -47,6 +59,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":data"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -54,6 +67,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 

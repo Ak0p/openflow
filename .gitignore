@@ -17,3 +17,9 @@ captures/
 /libs/*.jar
 /models/
 *.onnx
+
+# Voice recordings are personal and large.
+/measurements/audio/
+
+# Course material, not part of the app.
+MC Project Handout.pdf
